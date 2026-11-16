@@ -1,45 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTimeZone } from "@/components/TimeZoneContext";
-import { DataHealthService } from "@/services/data-health.service";
+import { useDataHealth } from "./DataHealthContext";
 import type { DataHealthFinding } from "@/types/data-health";
 
 export default function NeedsAttention() {
-  const [findings, setFindings] = useState<DataHealthFinding[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setFindings(await DataHealthService.list());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load data health.");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const recheck = async () => {
-    setRunning(true);
-    try {
-      await DataHealthService.runNow();
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to run the checks.");
-    } finally {
-      setRunning(false);
-    }
-  };
-
+  const { findings, error, running, recheck } = useDataHealth();
   return <NeedsAttentionView findings={findings} error={error} running={running} onRecheck={recheck} />;
 }
 

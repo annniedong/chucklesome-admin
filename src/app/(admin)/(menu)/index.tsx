@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import Sidebar from '@/components/ui/sidebar';
 import { useSidebarOffset } from '@/hooks/useSidebarOffset';
-import { Menu as MenuIcon, LogOut, Sun, Moon, Search, Bell, User } from 'lucide-react';
+import { Menu as MenuIcon, LogOut, Sun, Moon, Search, User } from 'lucide-react';
 import { AppSwitcher } from '@/components/AppSwitcher';
 import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
@@ -14,6 +14,9 @@ import { useEffect, useState, useRef } from 'react';
 import { checkAuth } from '@/utils/auth';
 import TimezoneSelect from '@/components/TimezoneSelect';
 import { ALL_ITEMS, OVERVIEW_HREF } from '@/config/admin-nav';
+import { DataHealthProvider } from '@/components/overview/DataHealthContext';
+import HealthBell from '@/components/overview/HealthBell';
+import NeedsAttentionPill from '@/components/overview/NeedsAttentionPill';
 
 import ImagesPage from './images/page'
 import ImagesClient from './images/ImagesClient'
@@ -109,13 +112,11 @@ export default function Menu() {
   const { theme, setTheme } = useTheme();
   const router = useRouter();
 
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSearchIndex, setSelectedSearchIndex] = useState(0);
 
-  const notificationsRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -156,9 +157,6 @@ export default function Menu() {
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
-        setNotificationsOpen(false);
-      }
       if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
         setProfileOpen(false);
       }
@@ -273,6 +271,7 @@ export default function Menu() {
   };
 
   return (
+    <DataHealthProvider>
     <div className="min-h-screen bg-transparent text-foreground flex flex-col">
       {/* Top Navbar */}
       <header className="fixed top-0 left-0 right-0 z-40 h-14 w-full flex items-center justify-between border-b bg-background px-4 shadow-sm select-none">
@@ -324,38 +323,7 @@ export default function Menu() {
             <span className="sr-only">Toggle theme</span>
           </Button>
 
-          {/* Notifications */}
-          <div className="relative" ref={notificationsRef}>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setNotificationsOpen(!notificationsOpen)}
-              className="rounded-lg relative"
-            >
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-indigo-500 animate-pulse" />
-            </Button>
-            {notificationsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-80 origin-top-right overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl focus:outline-none z-50 dark:border-zinc-800 dark:bg-zinc-950 p-4">
-                <div className="flex items-center justify-between border-b pb-2 mb-2 dark:border-zinc-800">
-                  <span className="font-semibold text-xs text-foreground">Notifications</span>
-                  <span className="text-[10px] text-indigo-500 font-medium cursor-pointer hover:underline">Mark all read</span>
-                </div>
-                <div className="space-y-3">
-                  <div className="text-[11px] leading-tight">
-                    <p className="font-semibold text-foreground">New Study request received</p>
-                    <p className="text-muted-foreground mt-0.5">Study #124 has been requested by User 9</p>
-                    <span className="text-[9px] text-muted-foreground">2 mins ago</span>
-                  </div>
-                  <div className="text-[11px] leading-tight">
-                    <p className="font-semibold text-foreground">Image classification complete</p>
-                    <p className="text-muted-foreground mt-0.5">14 images successfully tagged in category "Humor"</p>
-                    <span className="text-[9px] text-muted-foreground">1 hour ago</span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <HealthBell />
 
           <AppSwitcher />
 
@@ -663,6 +631,8 @@ export default function Menu() {
         </div>
       </main>
       </div>
+      <NeedsAttentionPill />
     </div>
+    </DataHealthProvider>
   )
 }
