@@ -45,9 +45,13 @@ export function formatWhen(date: Date, now: Date, timeZone: string): string {
   return `${label} at ${time}`
 }
 
-/** The finding's sentence. Rows from before the checklist migration have a bare title, so add the count. */
+/**
+ * The finding's sentence. Rows from before the checklist migration have a bare title
+ * ("Stuck caption jobs"), so add the count to a problem and say "No …" for a pass.
+ */
 export function findingTitle(f: DataHealthFinding): string {
-  if (f.why_it_matters !== undefined || f.affected_count === 0) return f.title
+  if (f.why_it_matters !== undefined) return f.title
+  if (f.affected_count === 0) return `No ${f.title.charAt(0).toLowerCase()}${f.title.slice(1)}`
   return `${f.title} (${f.affected_count.toLocaleString()})`
 }
 

@@ -88,5 +88,7 @@ describe('samples and titles', () => {
   it('adds the count to titles from before the checklist migration', () => {
     expect(findingTitle(f({}))).toBe('3 studies have no captions')
     expect(findingTitle(f({ title: 'Stuck caption jobs', why_it_matters: undefined, affected_count: 2 }))).toBe('Stuck caption jobs (2)')
+    expect(findingTitle(f({ title: 'Stuck caption jobs', why_it_matters: undefined, affected_count: 0 }))).toBe('No stuck caption jobs')
+    expect(findingTitle(f({ title: 'Every visible study has captions', affected_count: 0 }))).toBe('Every visible study has captions')
   })
 })

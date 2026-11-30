@@ -115,7 +115,7 @@ export function NeedsAttentionView({
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-hidden />
                     <span>
                       <span className="sr-only">Passing: </span>
-                      {f.title}
+                      {findingTitle(f)}
                     </span>
                   </li>
                 ))}

@@ -1,6 +1,6 @@
 # Crackd Upgrade: Iteration 3 progress update
 
-**Deployed app:** <!-- TODO: https://chucklesome-admin.vercel.app (production build of the Iteration 3 commit) -->
+**Deployed app:** https://chucklesome-admin.vercel.app (production build of commit b61c9fa)
 
 ## User persona
 
