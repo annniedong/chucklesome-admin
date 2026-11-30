@@ -30,11 +30,22 @@ While reviewing the checker against that comment, I also found that one of its c
 7. **The Overview greets the admin and reads top to bottom.** It opens with "Welcome back, Alex", using the admin's first name from their profile or Google account. Then come what needs attention, common tasks, key stats, and every tool. The stat cards were fixed at 500px wide in two uneven columns. They now form an even, responsive row, and each shows a real "+37 in the last 7 days" line. The chart is full width and titled for what it actually shows ("Shares by day of the week"), not "Weekly Sharing Summary".
 8. **Workflows you can see, then follow.** Right under Data health, *Start a common task* lets an admin pick a task (Add new images, Tune a flavor, Run a study, Triage a problem). It shows the whole route as connected step cards: each page in order, one sentence on what you do there, and what you will have at the end ("A live study with captions that participants can rate").
 9. **A step bar that guides you from page to page.** Pressing *Start this task* puts a bar at the top of each page in the task: "Task: Run a study · Step 2 of 4: Generate captions. Have the AI write captions for those images." It shows a progress line with finished steps ticked, *Back* and *Next* buttons, and *Finish task* on the last step. If the admin wanders to an unrelated page, the bar offers a way back to the step they left. Before, the order of a task lived only in the admin's memory.
-10. **Loading states use placeholders** shaped like the content, instead of a spinner and "Loading…".
+10. **Customizable analytics.** The fixed stat cards are now an *Analytics* section each admin can arrange.
+    - Pick a time range: 7, 30 or 90 days.
+    - Every card shows the total, how many were added in that range, and the change from the period before ("+227 in the last 90 days, +1646%").
+    - *Customize* lets an admin choose up to 8 of 15 metrics (users, captions, caption votes, study ratings, images, caption jobs, model responses, reports and more), reorder them, and choose which one the trend chart draws (new per day, or per week for 90 days).
+    - Choices save in the admin's browser. *Reset to default* brings back the original four cards.
+11. **Loading states use placeholders** shaped like the content, instead of a spinner and "Loading…".
+12. **A sidebar you can scan.**
+    - Long sections are split into small labelled groups. For example, Studies now shows *Set up* (wizard, quick study, image sets, generate captions, caption mappings), *Results* and *Participant questions*, instead of 11 links in no particular order.
+    - Labels are shorter where a group heading already gives the context ("Questions" under *Participant questions*) and use sentence case.
+    - A red or amber count appears on the section, and on the exact page, that fixes a data-health problem, so problems are visible while navigating.
+    - A *Tasks* group near the top starts any common task from any page, or resumes the one in progress.
+    - When the sidebar is collapsed to icons, each icon names its section and what it holds on hover.
 
 **Found while demoing: sign-in for new reviewers**
 
-11. **Clearer message when an account isn't an admin.** Before, the screen just said "Access denied. Superadmin privileges required." It now says which email the person signed in with and what to do: pick another Google account, or send the email to an admin for access. Google's account picker now always appears, so someone with several Google accounts can choose the right one.
+13. **Clearer message when an account isn't an admin.** Before, the screen just said "Access denied. Superadmin privileges required." It now says which email the person signed in with and what to do: pick another Google account, or send the email to an admin for access. Google's account picker now always appears, so someone with several Google accounts can choose the right one.
 
 ## Checked against the original problem
 

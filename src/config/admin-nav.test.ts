@@ -5,7 +5,9 @@ import {
   SECTIONS,
   findWorkflow,
   isNavActive,
+  navItemForPath,
   sectionForPath,
+  sidebarGroups,
   workflowStepIndex,
 } from "./admin-nav";
 
@@ -63,6 +65,31 @@ describe("admin navigation config", () => {
     const study = findWorkflow("run-study")!;
     expect(workflowStepIndex(study, "/study/wizard")).toBe(3);
     expect(workflowStepIndex(study, "/study-image-set/5")).toBe(0);
+  });
+
+  it("splits long sections into headed groups without losing or reordering items", () => {
+    for (const section of SECTIONS) {
+      const groups = sidebarGroups(section);
+      expect(groups.flatMap((g) => g.items)).toEqual(section.items);
+    }
+    const studies = sidebarGroups(SECTIONS.find((s) => s.id === "studies")!);
+    expect(studies.map((g) => g.heading)).toEqual(["Set up", "Results", "Participant questions"]);
+    expect(sidebarGroups(SECTIONS.find((s) => s.id === "people-access")!)).toHaveLength(1);
+  });
+
+  it("uses sentence case for labels", () => {
+    const titleCase = ALL_ITEMS.filter((i) =>
+      i.label.split(/[\s–-]+/).slice(1).some((w) => /^[A-Z][a-z]/.test(w)),
+    );
+    expect(titleCase.map((i) => i.label)).toEqual([]);
+  });
+
+  it("finds the sidebar entry that owns a page", () => {
+    expect(navItemForPath("/study/41")?.href).toBe("/studies");
+    expect(navItemForPath("/study/wizard")?.href).toBe("/study/wizard");
+    expect(navItemForPath("/images/common-use")?.href).toBe("/images/common-use");
+    expect(navItemForPath("/humor-flavor/2")?.href).toBe("/humor-flavors");
+    expect(navItemForPath("/nowhere")).toBeUndefined();
   });
 
   it("highlights the right entry on detail pages", () => {

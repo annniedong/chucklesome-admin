@@ -1,4 +1,25 @@
 import type { DataHealthFinding } from '@/types/data-health'
+import { navItemForPath } from '@/config/admin-nav'
+
+export type NavProblems = {
+  // Problems whose fix page is this sidebar entry, keyed by the entry's href.
+  byHref: Record<string, DataHealthFinding[]>
+  // The same problems, keyed by section id, for the section's own badge.
+  bySection: Record<string, DataHealthFinding[]>
+}
+
+/** Places each problem on the sidebar entry (and section) that fixes it. */
+export function problemsForNav(problems: DataHealthFinding[]): NavProblems {
+  const byHref: NavProblems['byHref'] = {}
+  const bySection: NavProblems['bySection'] = {}
+  for (const p of problems) {
+    const item = navItemForPath(p.fix_path)
+    if (!item) continue
+    ;(byHref[item.href] ??= []).push(p)
+    ;(bySection[item.sectionId] ??= []).push(p)
+  }
+  return { byHref, bySection }
+}
 
 // Matches the pg_cron schedule '0 7 * * *' in 20261110000000_data_health_checks.sql.
 export const NIGHTLY_UTC_HOUR = 7

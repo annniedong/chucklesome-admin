@@ -1,29 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import {
-  Menu as MenuIcon,
-  ChevronDown,
-  Users,
-  Home,
-  Layers,
-  Bug,
-  Shield,
-  QrCode,
-  PanelsTopLeft,
-  Sticker,
-  Bot,
-  ListChecks,
-  FileText,
-  BarChart3,
-  FlaskConical,
-  KeyRound,
-  LogOut,
-  Settings,
-  ContactRound,
-} from 'lucide-react'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, Home, ListChecks, LogOut, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import TimezoneSelect from '@/components/TimezoneSelect'
 import { Button } from '@/components/ui/button'
@@ -40,29 +20,58 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTheme } from 'next-themes'
-import { OVERVIEW_HREF, SECTIONS, isNavActive } from '@/config/admin-nav'
+import {
+  ALL_WORKFLOWS,
+  OVERVIEW_HREF,
+  SECTIONS,
+  isNavActive,
+  sidebarGroups,
+} from '@/config/admin-nav'
+import { useDataHealth } from '@/components/overview/DataHealthContext'
+import { useWorkflow } from '@/components/workflow/WorkflowContext'
+import { findingTitle, problemsForNav } from '@/lib/data-health'
+import type { DataHealthFinding } from '@/types/data-health'
 
-type Item = {
-  label: string
-  href?: string
-  icon?: React.ReactNode
-  children?: Item[]
+const TASKS_GROUP = 'Tasks'
+
+// Red for critical problems, amber when every problem is a warning.
+function ProblemBadge({ problems, dot = false }: { problems?: DataHealthFinding[]; dot?: boolean }) {
+  if (!problems?.length) return null
+  const critical = problems.some((p) => p.severity === 'critical')
+  const label = `${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}: ${problems.map(findingTitle).join('; ')}`
+  if (dot) {
+    return (
+      <span
+        title={label}
+        aria-label={label}
+        className={cn(
+          'absolute right-1.5 top-1.5 h-2 w-2 rounded-full',
+          critical ? 'bg-destructive' : 'bg-amber-500',
+        )}
+      />
+    )
+  }
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className={cn(
+        'ml-auto shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-5',
+        critical ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+      )}
+    >
+      {problems.length}
+    </span>
+  )
 }
-
-const NAV: Item[] = [
-  { label: 'Overview', href: OVERVIEW_HREF, icon: <Home className="h-4 w-4" /> },
-  ...SECTIONS.map((section) => ({
-    label: section.label,
-    icon: <section.icon className="h-4 w-4" />,
-    children: section.items.map((item) => ({ label: item.label, href: item.href })),
-  })),
-]
-
-const isActive = isNavActive
 
 export default function Sidebar() {
   const pathname = usePathname()
+  const router = useRouter()
   const { theme, setTheme } = useTheme()
+  const { problems } = useDataHealth()
+  const { active: activeTask, start: startTask, lastStep: lastTaskStep } = useWorkflow()
+  const navProblems = useMemo(() => problemsForNav(problems), [problems])
   const [collapsed, setCollapsed] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [showLogout, setShowLogout] = useState(false)
@@ -73,57 +82,76 @@ export default function Sidebar() {
     !pathname.startsWith('/auth')
 
   useEffect(() => {
-    const c = localStorage.getItem('sidebar.collapsed');
-    const o = localStorage.getItem('sidebar.groups');
-    if (c) setCollapsed(c === 'true');
-    if (o) setOpenGroups(JSON.parse(o));
+    try {
+      const c = localStorage.getItem('sidebar.collapsed')
+      const o = localStorage.getItem('sidebar.groups')
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved layout after mount
+      if (c) setCollapsed(c === 'true')
+      if (o) setOpenGroups(JSON.parse(o))
+    } catch {
+      // Storage unavailable: use the default layout.
+    }
 
     const handleState = (e: Event) => {
-      const d = (e as CustomEvent).detail as { collapsed?: boolean };
+      const d = (e as CustomEvent).detail as { collapsed?: boolean }
       if (typeof d?.collapsed === 'boolean') {
-        setCollapsed(d.collapsed);
+        setCollapsed(d.collapsed)
       }
-    };
-    window.addEventListener('sidebar:state', handleState as EventListener);
+    }
+    window.addEventListener('sidebar:state', handleState as EventListener)
     return () => {
-      window.removeEventListener('sidebar:state', handleState as EventListener);
-    };
-  }, []);
+      window.removeEventListener('sidebar:state', handleState as EventListener)
+    }
+  }, [])
 
   useEffect(() => {
-    localStorage.setItem('sidebar.collapsed', String(collapsed))
-    window.dispatchEvent(
-      new CustomEvent('sidebar:state', { detail: { collapsed } })
-    )
+    try {
+      localStorage.setItem('sidebar.collapsed', String(collapsed))
+    } catch {
+      // Ignore.
+    }
+    window.dispatchEvent(new CustomEvent('sidebar:state', { detail: { collapsed } }))
   }, [collapsed])
 
   useEffect(() => {
-    localStorage.setItem('sidebar.groups', JSON.stringify(openGroups))
+    try {
+      localStorage.setItem('sidebar.groups', JSON.stringify(openGroups))
+    } catch {
+      // Ignore.
+    }
   }, [openGroups])
 
+  // Open the section that holds the current page.
   useEffect(() => {
-    NAV.forEach((item) => {
-      if (item.children?.some((ch) => isActive(pathname, ch.href))) {
-        setOpenGroups((prev) => ({ ...prev, [item.label]: true }))
-      }
-    })
+    const section = SECTIONS.find((s) => s.items.some((item) => isNavActive(pathname, item.href)))
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows navigation
+    if (section) setOpenGroups((prev) => (prev[section.label] ? prev : { ...prev, [section.label]: true }))
   }, [pathname])
 
   useEffect(() => {
     const checkSession = async () => {
       try {
-        const { user } = await checkAuth();
-        setShowLogout(!!user || isAdminRoute);
+        const { user } = await checkAuth()
+        setShowLogout(!!user || isAdminRoute)
       } catch (error) {
-        console.error("Failed to fetch user session in Sidebar:", error);
-        setShowLogout(isAdminRoute);
+        console.error('Failed to fetch user session in Sidebar:', error)
+        setShowLogout(isAdminRoute)
       }
-    };
-    checkSession();
-  }, [isAdminRoute]);
+    }
+    checkSession()
+  }, [isAdminRoute])
 
-  const toggleGroup = (label: string) =>
+  const toggleGroup = (label: string) => {
+    if (collapsed) {
+      setCollapsed(false)
+      setOpenGroups((prev) => ({ ...prev, [label]: true }))
+      return
+    }
     setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }))
+  }
+
+  const overviewActive = isNavActive(pathname, OVERVIEW_HREF)
+  const tasksOpen = openGroups[TASKS_GROUP] ?? false
 
   return (
     <aside
@@ -133,114 +161,134 @@ export default function Sidebar() {
         'transition-[width] duration-200'
       )}
     >
-      {/* nav */}
       <nav
+        aria-label="Admin sections"
         className="flex-1 px-2 py-4 space-y-1 overflow-y-auto custom-scroll"
-        style={{
-          maxHeight: 'calc(100vh - 112px)',
-        }}
+        style={{ maxHeight: 'calc(100vh - 112px)' }}
       >
-        {NAV.map((item) => {
-          const activeParent =
-            isActive(pathname, item.href) ||
-            item.children?.some((ch) => isActive(pathname, ch.href))
-          const open = openGroups[item.label] ?? false
+        {/* Overview */}
+        <Link
+          href={OVERVIEW_HREF}
+          title={collapsed ? 'Overview' : undefined}
+          aria-current={overviewActive ? 'page' : undefined}
+          className={cn(
+            'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+            'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+            overviewActive ? 'bg-primary/10 text-sidebar-accent-foreground' : 'text-sidebar-foreground/70'
+          )}
+        >
+          <ActiveBar active={overviewActive} />
+          <Home className="h-4 w-4 shrink-0" />
+          {!collapsed && <span className="truncate">Overview</span>}
+          {!collapsed ? <ProblemBadge problems={problems} /> : <ProblemBadge problems={problems} dot />}
+        </Link>
 
-          // leaf link
-          if (!item.children) {
-            const active = isActive(pathname, item.href)
-            return (
-              <Link
-                key={item.label}
-                href={item.href!}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
-                  'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                  active
-                    ? 'bg-primary/10 text-sidebar-accent-foreground'
-                    : 'text-sidebar-foreground/70'
-                )}
-              >
-                {/* active accent bar */}
-                <span
-                  className={cn(
-                    'absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-full',
-                    active ? 'bg-primary' : 'bg-transparent'
-                  )}
-                />
-                <span className="shrink-0">{item.icon}</span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </Link>
-            )
-          }
-
-          // auto-expand if sidebar is collapsed
-          return (
-            <div key={item.label}>
-              <button
-                onClick={() => {
-                  if (collapsed) {
-                    setCollapsed(false)
-                    setOpenGroups((prev) => ({ ...prev, [item.label]: true }))
-                    return
-                  }
-                  toggleGroup(item.label)
-                }}
-                aria-expanded={open}
-                className={cn(
-                  'w-full relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
-                  'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                  activeParent
-                    ? 'bg-primary/10 text-sidebar-accent-foreground'
-                    : 'text-sidebar-foreground/80'
-                )}
-              >
-                <span
-                  className={cn(
-                    'absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-full',
-                    activeParent ? 'bg-primary' : 'bg-transparent'
-                  )}
-                />
-                <span className="shrink-0">{item.icon}</span>
-                {!collapsed && (
-                  <>
-                    <span className="flex-1 text-left truncate">
-                      {item.label}
-                    </span>
-                    <span
+        {/* Tasks: start a common workflow from any page */}
+        <div>
+          <GroupButton
+            label={TASKS_GROUP}
+            icon={<ListChecks className="h-4 w-4" />}
+            open={tasksOpen}
+            active={Boolean(activeTask)}
+            collapsed={collapsed}
+            onClick={() => toggleGroup(TASKS_GROUP)}
+            trailing={
+              activeTask && !collapsed ? (
+                <span className="ml-auto rounded-full bg-primary/15 px-1.5 text-[11px] font-semibold leading-5 text-primary">
+                  1 open
+                </span>
+              ) : null
+            }
+          />
+          {!collapsed && tasksOpen && (
+            <ul className="ml-7 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
+              {ALL_WORKFLOWS.map((w) => {
+                const isActiveTask = activeTask?.id === w.id
+                return (
+                  <li key={w.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // A task already in progress resumes at its current step.
+                        if (!isActiveTask) startTask(w.id)
+                        router.push(w.steps[isActiveTask ? lastTaskStep : 0].href)
+                      }}
+                      title={`${w.description} (${w.steps.length} steps)`}
                       className={cn(
-                        'transition-transform',
-                        open ? 'rotate-180' : ''
+                        'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
+                        'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                        isActiveTask ? 'bg-primary/10 text-sidebar-accent-foreground' : 'text-sidebar-foreground/70'
                       )}
                     >
-                      <ChevronDown className="h-4 w-4" />
-                    </span>
-                  </>
-                )}
-              </button>
+                      <span className="flex-1 truncate">{w.label}</span>
+                      {isActiveTask ? (
+                        <span className="text-[11px] font-medium text-primary">In progress</span>
+                      ) : (
+                        <span className="text-[11px] text-sidebar-foreground/50">{w.steps.length} steps</span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div aria-hidden className="mx-3 my-2 border-t border-sidebar-border" />
+
+        {SECTIONS.map((section) => {
+          const activeParent = section.items.some((item) => isNavActive(pathname, item.href))
+          const open = openGroups[section.label] ?? false
+          const sectionProblems = navProblems.bySection[section.id]
+
+          return (
+            <div key={section.id}>
+              <GroupButton
+                label={section.label}
+                hint={section.summary}
+                icon={<section.icon className="h-4 w-4" />}
+                open={open}
+                active={activeParent}
+                collapsed={collapsed}
+                onClick={() => toggleGroup(section.label)}
+                trailing={<ProblemBadge problems={sectionProblems} dot={collapsed} />}
+              />
 
               {!collapsed && open && (
-                <div className="ml-7 mt-1 space-y-1 border-l pl-3 border-sidebar-border">
-                  {item.children.map((ch) => {
-                    const chActive = isActive(pathname, ch.href, true)
-                    return (
-                      <Link
-                        key={ch.label}
-                        href={ch.href!}
-                        aria-current={chActive ? 'page' : undefined}
-                        className={cn(
-                          'block rounded-md px-2 py-1.5 text-sm',
-                          'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                          chActive
-                            ? 'bg-primary/10 text-sidebar-accent-foreground'
-                            : 'text-sidebar-foreground/70'
-                        )}
-                      >
-                        {ch.label}
-                      </Link>
-                    )
-                  })}
+                <div className="ml-7 mt-1 border-l border-sidebar-border pl-3">
+                  {sidebarGroups(section).map((group, gi) => (
+                    <div key={group.heading ?? gi} className={cn(gi > 0 && 'mt-2')}>
+                      {group.heading && (
+                        <p className="px-2 pb-0.5 pt-1 text-[11px] font-medium text-sidebar-foreground/50">
+                          {group.heading}
+                        </p>
+                      )}
+                      <ul className="space-y-0.5">
+                        {group.items.map((item) => {
+                          const chActive = isNavActive(pathname, item.href, true)
+                          return (
+                            <li key={item.href}>
+                              <Link
+                                href={item.href}
+                                title={item.description}
+                                aria-current={chActive ? 'page' : undefined}
+                                className={cn(
+                                  'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                                  'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                                  chActive
+                                    ? 'bg-primary/10 font-medium text-sidebar-accent-foreground'
+                                    : 'text-sidebar-foreground/70'
+                                )}
+                              >
+                                <span className="truncate">{item.sidebarLabel ?? item.label}</span>
+                                <ProblemBadge problems={navProblems.byHref[item.href]} />
+                              </Link>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -326,5 +374,67 @@ export default function Sidebar() {
         }
       `}</style>
     </aside>
+  )
+}
+
+function ActiveBar({ active }: { active: boolean }) {
+  return (
+    <span
+      className={cn(
+        'absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-full',
+        active ? 'bg-primary' : 'bg-transparent'
+      )}
+    />
+  )
+}
+
+// A section or the Tasks group: icon, name, an optional badge, and a chevron.
+// Collapsed to icons, it shows its name (and what it holds) on hover.
+function GroupButton({
+  label,
+  hint,
+  icon,
+  open,
+  active,
+  collapsed,
+  onClick,
+  trailing,
+}: {
+  label: string
+  hint?: string
+  icon: React.ReactNode
+  open: boolean
+  active: boolean
+  collapsed: boolean
+  onClick: () => void
+  trailing?: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={collapsed ? undefined : open}
+      title={collapsed ? (hint ? `${label}: ${hint}` : label) : hint}
+      className={cn(
+        'w-full relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium',
+        'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+        active ? 'bg-primary/10 text-sidebar-accent-foreground' : 'text-sidebar-foreground/80'
+      )}
+    >
+      <ActiveBar active={active} />
+      <span className="shrink-0">{icon}</span>
+      {collapsed ? (
+        <>
+          <span className="sr-only">{label}</span>
+          {trailing}
+        </>
+      ) : (
+        <>
+          <span className="flex-1 truncate text-left">{label}</span>
+          {trailing}
+          <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
+        </>
+      )}
+    </button>
   )
 }

@@ -5,6 +5,7 @@ import {
   lastCheckedAt,
   nextNightlyRun,
   problemAge,
+  problemsForNav,
   sampleHref,
   sampleText,
   splitFindings,
@@ -75,6 +76,30 @@ describe('problemAge', () => {
   it('says nothing for passing checks or older installs', () => {
     expect(problemAge(f({ affected_count: 0, first_seen_at: null }), now)).toBeNull()
     expect(problemAge(f({ first_seen_at: undefined }), now)).toBeNull()
+  })
+})
+
+describe('problemsForNav', () => {
+  it('puts each problem on the sidebar entry and section that fixes it', () => {
+    const { byHref, bySection } = problemsForNav([
+      f({ check_key: 'a', fix_path: '/study-caption-mappings' }),
+      f({ check_key: 'b', fix_path: '/study/41' }),
+      f({ check_key: 'c', fix_path: '/caption-jobs' }),
+      f({ check_key: 'd', fix_path: '/caption-jobs' }),
+      f({ check_key: 'e', fix_path: '/humor-flavor/2' }),
+      f({ check_key: 'x', fix_path: '/nowhere' }),
+    ])
+    expect(Object.fromEntries(Object.entries(byHref).map(([k, v]) => [k, v.map((p) => p.check_key)]))).toEqual({
+      '/study-caption-mappings': ['a'],
+      '/studies': ['b'],
+      '/caption-jobs': ['c', 'd'],
+      '/humor-flavors': ['e'],
+    })
+    expect(Object.fromEntries(Object.entries(bySection).map(([k, v]) => [k, v.length]))).toEqual({
+      studies: 2,
+      monitoring: 2,
+      'ai-humor': 1,
+    })
   })
 })
 
