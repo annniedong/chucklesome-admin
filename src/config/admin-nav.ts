@@ -21,10 +21,21 @@ export type NavItem = {
   view?: boolean
 }
 
+export type WorkflowStep = {
+  label: string
+  href: string
+  // What the admin does on this page, as one short sentence.
+  does: string
+}
+
 export type Workflow = {
+  // Stable id, remembered while an admin works through the task.
+  id: string
   label: string
   description: string
-  steps: { label: string; href: string }[]
+  // What the admin has once the last step is done.
+  outcome: string
+  steps: WorkflowStep[]
 }
 
 export type NavSection = {
@@ -57,12 +68,14 @@ export const SECTIONS: NavSection[] = [
     ],
     workflows: [
       {
+        id: 'add-images',
         label: 'Add new images',
         description: 'Upload, categorise, then check the captions they produce.',
+        outcome: 'New images in the right categories, with captions you have read.',
         steps: [
-          { label: 'Upload', href: '/common-use/upload' },
-          { label: 'Categorise', href: '/image-categories' },
-          { label: 'Review captions', href: '/captions' },
+          { label: 'Upload', href: '/common-use/upload', does: 'Upload the image files. Exact duplicates are caught and reused.' },
+          { label: 'Categorise', href: '/image-categories', does: 'Put the new images into the right categories.' },
+          { label: 'Review captions', href: '/captions', does: 'Read the captions the AI wrote for them.' },
         ],
       },
     ],
@@ -86,12 +99,14 @@ export const SECTIONS: NavSection[] = [
     ],
     workflows: [
       {
+        id: 'tune-flavor',
         label: 'Tune a flavor',
         description: 'Change a flavor, see how it is mixed, then inspect real model output.',
+        outcome: 'A flavor that writes the kind of captions you want.',
         steps: [
-          { label: 'Edit flavor', href: '/humor-flavors' },
-          { label: 'Check the mix', href: '/humor-mix' },
-          { label: 'Read responses', href: '/llm-responses' },
+          { label: 'Edit flavor', href: '/humor-flavors', does: 'Open the flavor and change its steps or prompts.' },
+          { label: 'Check the mix', href: '/humor-mix', does: 'Make sure the mix asks this flavor for captions, and how often.' },
+          { label: 'Read responses', href: '/llm-responses', does: 'Read what the model actually wrote after your change.' },
         ],
       },
     ],
@@ -116,13 +131,15 @@ export const SECTIONS: NavSection[] = [
     ],
     workflows: [
       {
+        id: 'run-study',
         label: 'Run a study',
         description: 'Build the image set, generate and map captions, then launch.',
+        outcome: 'A live study with captions that participants can rate.',
         steps: [
-          { label: 'Image set', href: '/study-image-sets' },
-          { label: 'Generate captions', href: '/study/generate-captions' },
-          { label: 'Check mappings', href: '/study-caption-mappings' },
-          { label: 'Study wizard', href: '/study/wizard' },
+          { label: 'Image set', href: '/study-image-sets', does: 'Choose the images participants will rate.' },
+          { label: 'Generate captions', href: '/study/generate-captions', does: 'Have the AI write captions for those images.' },
+          { label: 'Check mappings', href: '/study-caption-mappings', does: 'Confirm the right captions are attached to the study.' },
+          { label: 'Study wizard', href: '/study/wizard', does: 'Fill in the study details and launch it.' },
         ],
       },
     ],
@@ -144,12 +161,14 @@ export const SECTIONS: NavSection[] = [
     ],
     workflows: [
       {
+        id: 'triage-problem',
         label: 'Triage a problem',
         description: 'Find the failing job, then the request and responses behind it.',
+        outcome: 'You know what failed and why, and can retry or fix it.',
         steps: [
-          { label: 'Caption jobs', href: '/caption-jobs' },
-          { label: 'Caption requests', href: '/caption-requests' },
-          { label: 'LLM responses', href: '/llm-responses' },
+          { label: 'Caption jobs', href: '/caption-jobs', does: 'Find the job that failed or got stuck, and read its error.' },
+          { label: 'Caption requests', href: '/caption-requests', does: 'Open the request behind it to see what was asked for.' },
+          { label: 'LLM responses', href: '/llm-responses', does: "Read the model's raw answers to see where it went wrong." },
         ],
       },
     ],
@@ -205,6 +224,22 @@ export function isNavActive(pathname: string, href?: string, exact = false) {
   if (href === '/images' && pathname.startsWith('/user/') && pathname.endsWith('/images')) return true
   if (exact) return pathname === href
   return pathname === href || pathname.startsWith(href)
+}
+
+export const ALL_WORKFLOWS = SECTIONS.flatMap((section) =>
+  (section.workflows ?? []).map((workflow) => ({ ...workflow, section })),
+)
+
+export function findWorkflow(id: string | null | undefined) {
+  return ALL_WORKFLOWS.find((workflow) => workflow.id === id)
+}
+
+// Which step of a workflow the current page is, or -1 if the page is not part of it.
+// Detail pages count as their list page ("/caption-job/abc" is the Caption jobs step).
+export function workflowStepIndex(workflow: Workflow, pathname: string) {
+  const exact = workflow.steps.findIndex((step) => pathname === step.href)
+  if (exact !== -1) return exact
+  return workflow.steps.findIndex((step) => isNavActive(pathname, step.href))
 }
 
 // The section a page belongs to, used to open its group in the sidebar.

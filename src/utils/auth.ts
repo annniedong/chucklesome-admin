@@ -2,6 +2,7 @@
 
 import { supabase } from "@/utils/supabase/client";
 import type { ProfileAdminFlag } from "@/types/profile";
+import { ACCESS_DENIED_MESSAGE, rememberDeniedEmail } from "@/lib/access-denied";
 
 /**
  * Check if the user is authenticated
@@ -42,7 +43,8 @@ export async function redirectIfAuthenticated() {
     if (profileError || !profile?.is_superadmin) {
       // If not a superadmin, sign out and redirect to sign-in with error message
       await supabase.auth.signOut({ scope: "local" });
-      window.location.href = "/?error=Access denied. Superadmin privileges required.";
+      rememberDeniedEmail(user.email);
+      window.location.href = `/?error=${encodeURIComponent(ACCESS_DENIED_MESSAGE)}`;
       return true;
     }
 
@@ -88,7 +90,8 @@ export async function redirectIfNotAuthenticated() {
 
   if (profileError || !profile?.is_superadmin) {
     await supabase.auth.signOut({ scope: "local" });
-    window.location.href = "/?error=Access denied. Superadmin privileges required.";
+    rememberDeniedEmail(user.email);
+    window.location.href = `/?error=${encodeURIComponent(ACCESS_DENIED_MESSAGE)}`;
     return true;
   }
 

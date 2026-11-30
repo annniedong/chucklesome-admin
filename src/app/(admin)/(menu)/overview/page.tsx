@@ -3,39 +3,47 @@
 import { useEffect, useState } from "react";
 import OverviewCard from "@/components/card/OverviewCard";
 import {
+  fetchNewThisWeekCounts,
   fetchProfilesCount,
   fetchScreenshotsCount,
   fetchSharesCount,
+  type WeeklyCounts,
 } from "@/app/actions/overview";
 import { CaptionService } from "@/services/captions.service";
 import { Users, Share2, Camera, Flame } from "lucide-react";
 import { OverviewChart } from "@/components/chart/OverviewChart";
 import NeedsAttention from "@/components/overview/NeedsAttention";
 import Launchpad from "@/components/overview/Launchpad";
+import WorkflowGuide from "@/components/workflow/WorkflowGuide";
+import WelcomeHeader from "@/components/overview/WelcomeHeader";
 
+const NO_WEEKLY: WeeklyCounts = { users: null, shares: null, screenshots: null, captions: null };
 
 export default function Overview() {
   const [totalUsers, setTotalUsers] = useState(0);
   const [totalCaptions, setTotalCaptions] = useState(0);
   const [totalShares, setTotalShares] = useState(0);
   const [totalScreenshots, setTotalScreenshots] = useState(0);
+  const [weekly, setWeekly] = useState<WeeklyCounts>(NO_WEEKLY);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       setIsLoadingStats(true);
       try {
-        const [usersCount, captionsCount, sharesCount, screenshotsCount] = await Promise.all([
+        const [usersCount, captionsCount, sharesCount, screenshotsCount, weeklyCounts] = await Promise.all([
           fetchProfilesCount(),
           CaptionService.getAllCaptionsCount(),
           fetchSharesCount(),
           fetchScreenshotsCount(),
+          fetchNewThisWeekCounts().catch(() => NO_WEEKLY),
         ]);
 
         setTotalUsers(usersCount);
         setTotalCaptions(captionsCount);
         setTotalShares(sharesCount);
         setTotalScreenshots(screenshotsCount);
+        setWeekly(weeklyCounts);
       } catch (error) {
         console.error("Failed to load overview stats:", error);
       } finally {
@@ -48,46 +56,18 @@ export default function Overview() {
 
   return (
     <div className="page-shell">
-      <div className="page-header">
-        <h1 className="page-title">Overview</h1>
-        <p className="page-subtitle">Key stats and activity at a glance.</p>
-      </div>
+      <WelcomeHeader />
       <NeedsAttention />
-      <div className="grid grid-flow-col gap-4">
-        <div className="row-span-1 flex flex-col gap-4">
-        <OverviewCard
-          title='Users'
-          content={totalUsers}
-          footer='+ ... from last week'
-          icon={Users}
-          isLoading={isLoadingStats}
-        />
-        <OverviewCard
-          title='Shares'
-          content={totalShares}
-          footer='+ ... from last week'
-          icon={Share2}
-          isLoading={isLoadingStats}
-        />
-        <OverviewCard
-          title='Screenshots'
-          content={totalScreenshots}
-          footer='+ ... from last week'
-          icon={Camera}
-          isLoading={isLoadingStats}
-        />
+      <WorkflowGuide />
+      <section aria-label="Key stats" className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <OverviewCard title="Users" content={totalUsers} newThisWeek={weekly.users} icon={Users} isLoading={isLoadingStats} />
+          <OverviewCard title="Captions" content={totalCaptions} newThisWeek={weekly.captions} icon={Flame} isLoading={isLoadingStats} />
+          <OverviewCard title="Shares" content={totalShares} newThisWeek={weekly.shares} icon={Share2} isLoading={isLoadingStats} />
+          <OverviewCard title="Screenshots" content={totalScreenshots} newThisWeek={weekly.screenshots} icon={Camera} isLoading={isLoadingStats} />
         </div>
-        <div className="row-span-1 flex flex-col gap-4">
-        <OverviewCard
-          title='Total Captions'
-          content={totalCaptions}
-          footer='+ ... from yesterday'
-          icon={Flame}
-          isLoading={isLoadingStats}
-        />
-        <OverviewChart/>
-        </div>
-      </div>
+        <OverviewChart />
+      </section>
       <Launchpad />
     </div>
   );

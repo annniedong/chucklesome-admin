@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DataHealthService } from "@/services/data-health.service";
 import type { DataHealthFinding } from "@/types/data-health";
+import { splitFindings } from "@/lib/data-health";
 
 type DataHealthValue = {
   findings: DataHealthFinding[] | null;
@@ -52,9 +53,7 @@ export function DataHealthProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   const value = useMemo<DataHealthValue>(() => {
-    const problems = (findings ?? [])
-      .filter((f) => f.affected_count > 0)
-      .sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical"));
+    const { problems } = splitFindings(findings);
     return { findings, problems, error, running, recheck };
   }, [findings, error, running, recheck]);
 

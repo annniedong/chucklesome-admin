@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OVERVIEW_HREF } from "@/config/admin-nav";
+import { findingTitle } from "@/lib/data-health";
 import { useDataHealth } from "./DataHealthContext";
 
 // Floats at the bottom-right of every page so a problem is visible without opening
@@ -52,14 +53,14 @@ export default function NeedsAttentionPill() {
             {problems.map((p) => (
               <li key={p.check_key} className="flex items-center justify-between gap-3 text-sm">
                 <span>
-                  {p.title} <span className="text-muted-foreground">({p.affected_count.toLocaleString()})</span>
+                  {findingTitle(p)}
                 </span>
                 <Link
                   href={p.fix_path}
                   onClick={() => setOpen(false)}
                   className="shrink-0 rounded-md border px-2 py-1 text-xs hover:bg-accent"
                 >
-                  Fix it
+                  {p.fix_label || "Fix it"}
                 </Link>
               </li>
             ))}

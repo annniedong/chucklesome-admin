@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ALL_ITEMS, SECTIONS, isNavActive, sectionForPath } from "./admin-nav";
+import {
+  ALL_ITEMS,
+  ALL_WORKFLOWS,
+  SECTIONS,
+  findWorkflow,
+  isNavActive,
+  sectionForPath,
+  workflowStepIndex,
+} from "./admin-nav";
 
 // Every page the old flat sidebar linked to must still be reachable.
 const PREVIOUSLY_LINKED = [
@@ -35,6 +43,26 @@ describe("admin navigation config", () => {
     const hrefs = new Set(ALL_ITEMS.map((i) => i.href));
     const steps = SECTIONS.flatMap((s) => s.workflows ?? []).flatMap((w) => w.steps);
     expect(steps.filter((s) => !hrefs.has(s.href))).toEqual([]);
+  });
+
+  it("gives every workflow a unique id, an outcome, and a sentence per step", () => {
+    const ids = ALL_WORKFLOWS.map((w) => w.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ALL_WORKFLOWS.filter((w) => !w.outcome.trim())).toEqual([]);
+    expect(ALL_WORKFLOWS.flatMap((w) => w.steps).filter((s) => !s.does.trim())).toEqual([]);
+    expect(findWorkflow("run-study")?.section.id).toBe("studies");
+    expect(findWorkflow("nope")).toBeUndefined();
+  });
+
+  it("finds the current step of a workflow, including detail pages", () => {
+    const triage = findWorkflow("triage-problem")!;
+    expect(workflowStepIndex(triage, "/caption-jobs")).toBe(0);
+    expect(workflowStepIndex(triage, "/caption-job/abc")).toBe(0);
+    expect(workflowStepIndex(triage, "/caption-request/7")).toBe(1);
+    expect(workflowStepIndex(triage, "/users")).toBe(-1);
+    const study = findWorkflow("run-study")!;
+    expect(workflowStepIndex(study, "/study/wizard")).toBe(3);
+    expect(workflowStepIndex(study, "/study-image-set/5")).toBe(0);
   });
 
   it("highlights the right entry on detail pages", () => {

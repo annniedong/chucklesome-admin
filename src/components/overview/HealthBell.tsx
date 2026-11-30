@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OVERVIEW_HREF } from "@/config/admin-nav";
+import { findingTitle } from "@/lib/data-health";
 import { useDataHealth } from "./DataHealthContext";
 
 // The header bell lists the same data-health problems as the Overview panel and the
@@ -37,7 +38,7 @@ export default function HealthBell() {
       {open && (
         <div className="absolute right-0 top-full mt-2 w-80 origin-top-right overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl focus:outline-none z-50 dark:border-zinc-800 dark:bg-zinc-950 p-4">
           <div className="border-b pb-2 mb-2 dark:border-zinc-800">
-            <span className="font-semibold text-xs text-foreground">Needs attention</span>
+            <span className="font-semibold text-xs text-foreground">Data health</span>
           </div>
           {error ? (
             <p className="text-[11px] text-muted-foreground">Health checks are not available yet.</p>
@@ -45,16 +46,16 @@ export default function HealthBell() {
             <p className="text-[11px] text-muted-foreground">Loading…</p>
           ) : problems.length === 0 ? (
             <p className="flex items-center gap-1.5 text-[11px]">
-              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Nothing needs attention.
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> All {findings.length} checks passed.
             </p>
           ) : (
             <ul className="space-y-3">
               {problems.map((p) => (
                 <li key={p.check_key} className="text-[11px] leading-tight">
                   <Link href={p.fix_path} onClick={() => setOpen(false)} className="font-semibold text-foreground hover:underline">
-                    {p.title} ({p.affected_count.toLocaleString()})
+                    {findingTitle(p)}
                   </Link>
-                  <p className="mt-0.5 text-muted-foreground">{p.detail}</p>
+                  <p className="mt-0.5 text-muted-foreground">{p.why_it_matters || p.detail}</p>
                 </li>
               ))}
             </ul>

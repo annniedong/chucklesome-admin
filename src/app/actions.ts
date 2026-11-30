@@ -102,6 +102,9 @@ export const signInWithGoogleAction = async () => {
       options: {
         redirectTo: `${origin}/auth/callback`,
         skipBrowserRedirect: true,
+        // Always show Google's account picker, so someone with several Google
+        // accounts can choose the one that has admin access.
+        queryParams: { prompt: "select_account" },
       },
     });
 

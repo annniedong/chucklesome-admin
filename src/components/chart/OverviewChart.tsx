@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 import {
     ChartConfig, 
@@ -93,11 +93,12 @@ export function OverviewChart() {
 
   if (isLoading) {
     return (
-      <Card className="w-[500px] h-[450px]">
+      <Card className="w-full">
         <CardHeader>
-          <CardTitle>Weekly Sharing Summary</CardTitle>
+          <CardTitle>Shares by day of the week</CardTitle>
+          <CardDescription>All shares for the top five destinations.</CardDescription>
         </CardHeader>
-        <CardContent className="flex items-center justify-center h-[380px]">
+        <CardContent className="flex items-center justify-center h-[300px]">
           <Spinner size="lg">Loading chart</Spinner>
         </CardContent>
       </Card>
@@ -105,12 +106,13 @@ export function OverviewChart() {
   }
 
   return (
-    <Card className="w-[500px] h-[450px]">
+    <Card className="w-full">
       <CardHeader>
-        <CardTitle>Weekly Sharing Summary</CardTitle>
+        <CardTitle>Shares by day of the week</CardTitle>
+          <CardDescription>All shares for the top five destinations.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ChartContainer config={chartConfig} className="w-full h-[380px]">
+        <ChartContainer config={chartConfig} className="w-full h-[300px]">
           <BarChart accessibilityLayer data={chartData}>
             <CartesianGrid vertical={false} />
             <XAxis

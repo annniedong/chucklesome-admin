@@ -17,6 +17,8 @@ import { ALL_ITEMS, OVERVIEW_HREF } from '@/config/admin-nav';
 import { DataHealthProvider } from '@/components/overview/DataHealthContext';
 import HealthBell from '@/components/overview/HealthBell';
 import NeedsAttentionPill from '@/components/overview/NeedsAttentionPill';
+import { WorkflowProvider } from '@/components/workflow/WorkflowContext';
+import WorkflowBar from '@/components/workflow/WorkflowBar';
 
 import ImagesPage from './images/page'
 import ImagesClient from './images/ImagesClient'
@@ -272,6 +274,7 @@ export default function Menu() {
 
   return (
     <DataHealthProvider>
+    <WorkflowProvider>
     <div className="min-h-screen bg-transparent text-foreground flex flex-col">
       {/* Top Navbar */}
       <header className="fixed top-0 left-0 right-0 z-40 h-14 w-full flex items-center justify-between border-b bg-background px-4 shadow-sm select-none">
@@ -448,6 +451,7 @@ export default function Menu() {
         >
           <div className="mx-auto max-w-screen-2xl">
             <ExternalImageReplacementAlerts />
+            <WorkflowBar />
             <div className="page-card">
               <Tabs value={getActiveTab()}>
               {/* Sidebar controls navigation; only content panes here */}
@@ -633,6 +637,7 @@ export default function Menu() {
       </div>
       <NeedsAttentionPill />
     </div>
+    </WorkflowProvider>
     </DataHealthProvider>
   )
 }

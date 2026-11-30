@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import type { ProfileAdminFlag } from "@/types/profile";
+import { ACCESS_DENIED_MESSAGE, DENIED_EMAIL_COOKIE, DENIED_EMAIL_MAX_AGE } from "@/lib/access-denied";
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
@@ -34,7 +35,8 @@ export async function GET(request: NextRequest) {
         .eq("id", user.id)
         .single<ProfileAdminFlag>();
 
-      if (profileError) {
+      // PGRST116: no profile row yet, which for a new account just means "not an admin".
+      if (profileError && profileError.code !== "PGRST116") {
         console.error("Error checking profile:", profileError);
         await supabase.auth.signOut({ scope: "local" });
         return NextResponse.redirect(`${origin}/?error=${encodeURIComponent("Error checking user profile")}`);
@@ -43,7 +45,17 @@ export async function GET(request: NextRequest) {
       if (!profile || !profile.is_superadmin) {
         console.error("User is not a superadmin:", user.id);
         await supabase.auth.signOut({ scope: "local" });
-        return NextResponse.redirect(`${origin}/?error=${encodeURIComponent("Access denied. Superadmin privileges required.")}`);
+        const denied = NextResponse.redirect(`${origin}/?error=${encodeURIComponent(ACCESS_DENIED_MESSAGE)}`);
+        if (user.email) {
+          denied.cookies.set(DENIED_EMAIL_COOKIE, user.email, {
+            maxAge: DENIED_EMAIL_MAX_AGE,
+            path: "/",
+            httpOnly: true,
+            sameSite: "lax",
+            secure: protocol === "https",
+          });
+        }
+        return denied;
       }
 
       console.log("Successfully authenticated superadmin:", user.id);
