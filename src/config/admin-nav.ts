@@ -138,13 +138,23 @@ export const SECTIONS: NavSection[] = [
       {
         id: 'run-study',
         label: 'Run a study',
-        description: 'Build the image set, generate and map captions, then launch.',
+        description: 'The Study wizard picks images, writes captions and launches in one place.',
         outcome: 'A live study with captions that participants can rate.',
         steps: [
-          { label: 'Image set', href: '/study-image-sets', does: 'Choose the images participants will rate.' },
-          { label: 'Generate captions', href: '/study/generate-captions', does: 'Have the AI write captions for those images.' },
+          { label: 'Study wizard', href: '/study/wizard', does: 'Pick images, generate captions, name the study and launch it.' },
           { label: 'Check mappings', href: '/study-caption-mappings', does: 'Confirm the right captions are attached to the study.' },
-          { label: 'Study wizard', href: '/study/wizard', does: 'Fill in the study details and launch it.' },
+          { label: 'All studies', href: '/studies', does: 'See the study in the list and follow its results.' },
+        ],
+      },
+      {
+        id: 'add-captions',
+        label: 'Add captions to a study',
+        description: 'Give a study you already have more captions from an image set.',
+        outcome: 'New captions attached to your study.',
+        steps: [
+          { label: 'Image set', href: '/study-image-sets', does: 'Press "Use in task" on the set with the images you want captioned.' },
+          { label: 'Generate captions', href: '/study/generate-captions', does: 'Choose the study, then have the AI write captions for those images.' },
+          { label: 'Check mappings', href: '/study-caption-mappings', does: 'Confirm the new captions are attached to the study.' },
         ],
       },
     ],

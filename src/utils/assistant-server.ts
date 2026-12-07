@@ -5,15 +5,18 @@ import { applyUpdateAuditFields } from '@/utils/supabase/audit'
 import { quickStudyJobApi } from '@/utils/quick-study-job-api'
 import {
   ACTION_TOOLS,
+  FILL_TOOL,
   READ_TOOLS,
   START_TASK_TOOL,
   countMetric,
   readToolArgs,
   type ActionName,
   type ChatMessage,
+  type FillOffer,
   type ReadToolName,
   type ToolDef,
 } from '@/lib/assistant'
+import { FILL_PAGES, PICK_LABELS, type FillPage, type FillValues } from '@/lib/picks'
 import type { CaptionJobDetail, CaptionJobList } from '@/types/caption-job'
 import type { DataHealthFinding } from '@/types/data-health'
 import type { ExternalImageReplacementJobs } from '@/types/external-image-replacement-job'
@@ -53,7 +56,7 @@ function declaration(tool: ToolDef) {
   }
 }
 
-export const TOOL_DECLARATIONS = [...Object.values(READ_TOOLS), START_TASK_TOOL, ...Object.values(ACTION_TOOLS)].map(declaration)
+export const TOOL_DECLARATIONS = [...Object.values(READ_TOOLS), START_TASK_TOOL, FILL_TOOL, ...Object.values(ACTION_TOOLS)].map(declaration)
 
 export function toContents(messages: ChatMessage[]): Content[] {
   return messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }))
@@ -88,7 +91,14 @@ export async function generate(
   if (!apiKey) throw new AssistantError('The help assistant is not set up yet: the server has no GEMINI_API_KEY.', 503)
   const models = prefer ? [prefer] : modelList()
   let busy = false
-  for (const model of models) {
+  const started = Date.now()
+  // "High demand" errors are usually brief, so try the whole list once more after a
+  // short pause, unless the first pass was already slow.
+  for (const [attempt, model] of [...models, ...models].entries()) {
+    if (attempt === models.length) {
+      if (!busy || Date.now() - started > 10_000) break
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+    }
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       // The key goes in a header, not the URL, so it stays out of request logs.
@@ -259,6 +269,20 @@ export async function runReadTool(db: Db, name: ReadToolName, rawArgs: unknown):
         list_page: '/studies',
       }
     }
+    case 'find_image_sets':
+    case 'find_flavors': {
+      const { search } = readToolArgs(name, rawArgs) as { search: string }
+      const table = name === 'find_image_sets' ? 'study_image_sets' : 'humor_flavors'
+      let query = db.from(table).select('id, slug, description, created_datetime_utc').order('created_datetime_utc', { ascending: false }).limit(15)
+      const safe = search.replace(/[,()*%\\]/g, ' ').trim()
+      if (safe) query = query.or(`slug.ilike.*${safe}*,description.ilike.*${safe}*`)
+      const { data, error } = await query
+      if (error) throw new Error(`Could not load ${name === 'find_image_sets' ? 'image sets' : 'flavors'}: ${error.message}`)
+      return {
+        results: (data ?? []).map((row) => ({ id: row.id, name: row.slug, description: clip(row.description, 160), created: row.created_datetime_utc })),
+        list_page: name === 'find_image_sets' ? '/study-image-sets' : '/humor-flavors',
+      }
+    }
     case 'list_image_replacement_jobs': {
       const { status } = readToolArgs(name, rawArgs) as { status?: string }
       const params = new URLSearchParams({ offset: '0', mine: 'false' })
@@ -329,4 +353,26 @@ export async function runAction(db: Db, userId: string, name: ActionName, args: 
       return { done: true, job: args.job_id, page: '/external-image-replacement-jobs' }
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Filling in a page. Looks up each chosen record, so the button names real things
+// and the model hears about an id that does not exist.
+
+const FILL_TABLES = { study: 'studies', imageSet: 'study_image_sets', flavor: 'humor_flavors' } as const
+
+export async function buildFillOffer(db: Db, page: FillPage, values: FillValues): Promise<FillOffer> {
+  const names: string[] = []
+  for (const kind of Object.keys(values) as (keyof FillValues)[]) {
+    const id = values[kind]!
+    if (kind === 'flavor' && id === 0) {
+      names.push('current humor mix')
+      continue
+    }
+    const { data, error } = await db.from(FILL_TABLES[kind]).select('id, slug').eq('id', id).maybeSingle()
+    if (error) throw new Error(`Could not check that ${PICK_LABELS[kind].toLowerCase()}: ${error.message}`)
+    if (!data) throw new Error(`There is no ${PICK_LABELS[kind].toLowerCase()} with id ${id}.`)
+    names.push(`${PICK_LABELS[kind].toLowerCase()} ${data.slug || id}`)
+  }
+  return { page, values, label: `Open ${FILL_PAGES[page].label} with ${names.join(', ')}` }
 }

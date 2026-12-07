@@ -31,7 +31,7 @@ export default function NeedsAttentionPill() {
   const critical = problems.some((p) => p.severity === "critical");
 
   return (
-    <div ref={ref} className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+    <div ref={ref} className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2">
       {open && (
         <div
           role="dialog"

@@ -1,14 +1,14 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUp, Check, Loader2, MessageCircleQuestion, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { findWorkflow, navItemForPath } from "@/config/admin-nav";
-import { parseInline, type AssistantReply, type ChatMessage, type PendingAction } from "@/lib/assistant";
+import { parseInline, type AssistantReply, type ChatMessage, type FillOffer, type PendingAction } from "@/lib/assistant";
+import { FILL_PAGES } from "@/lib/picks";
 import { useWorkflow } from "@/components/workflow/WorkflowContext";
 import { useDataHealth } from "@/components/overview/DataHealthContext";
 
@@ -17,6 +17,7 @@ type Entry = ChatMessage & {
   // What happened to the pending action: confirmed and ran, or cancelled.
   resolved?: "done" | "cancelled";
   startTask?: string;
+  fill?: FillOffer;
   error?: boolean;
 };
 
@@ -77,8 +78,9 @@ function Reply({ text, onNavigate }: { text: string; onNavigate: () => void }) {
   return <div className="space-y-2">{blocks}</div>;
 }
 
-// The help assistant: a Help button in the header that opens a side panel. The panel
-// does not block the page, so an admin can follow its links and keep chatting.
+// The help assistant: a small round button in the bottom-right corner that opens a
+// chat window above it. The window does not block the page, so an admin can follow
+// its links and keep chatting. On phones it fills the screen below the header.
 export default function Assistant() {
   const pathname = usePathname();
   const router = useRouter();
@@ -94,7 +96,7 @@ export default function Assistant() {
 
   // The chat lasts for this browser tab, so moving between pages keeps it.
   useEffect(() => {
-    // The portal target (document.body) exists only after mount.
+    // Saved chat is read only after mount, so the server and first render match.
     setMounted(true);
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null") as { entries: Entry[]; open: boolean } | null;
@@ -138,13 +140,19 @@ export default function Assistant() {
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages, pathname, ...(confirm ? { confirm: { name: confirm.name, args: confirm.args } } : {}) }),
+        body: JSON.stringify({
+          messages,
+          pathname,
+          taskId: workflow.active?.id,
+          picks: workflow.picks,
+          ...(confirm ? { confirm: { name: confirm.name, args: confirm.args } } : {}),
+        }),
       });
       const body = (await response.json().catch(() => null)) as (AssistantReply & { error?: string }) | null;
       if (!response.ok || !body) throw new Error(body?.error ?? "Something went wrong. Try again.");
       return body;
     },
-    [pathname],
+    [pathname, workflow.active?.id, workflow.picks],
   );
 
   const ask = async (question: string) => {
@@ -160,7 +168,7 @@ export default function Assistant() {
     setBusy(true);
     try {
       const result = await post(history);
-      setEntries((now) => [...now, { role: "assistant", text: result.reply, pending: result.pending, startTask: result.startTask }]);
+      setEntries((now) => [...now, { role: "assistant", text: result.reply, pending: result.pending, startTask: result.startTask, fill: result.fill }]);
     } catch (e) {
       setEntries((now) => [...now, { role: "assistant", text: e instanceof Error ? e.message : "Something went wrong.", error: true }]);
     } finally {
@@ -202,6 +210,12 @@ export default function Assistant() {
     router.push(task.steps[0].href);
   };
 
+  const openFilled = (offer: FillOffer) => {
+    workflow.requestFill(offer.values);
+    router.push(FILL_PAGES[offer.page].href);
+    closeOnSmall();
+  };
+
   const page = pathname ? navItemForPath(pathname) : undefined;
   const closeOnSmall = () => {
     if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
@@ -211,7 +225,7 @@ export default function Assistant() {
     <aside
       role="complementary"
       aria-label="Help assistant"
-      className="fixed bottom-0 right-0 top-14 z-50 flex w-full flex-col border-l bg-background shadow-2xl sm:w-[400px]"
+      className="fixed inset-x-0 bottom-0 top-14 z-50 flex flex-col overflow-hidden border-t bg-background shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-4 sm:top-auto sm:h-[min(560px,calc(100vh-9.5rem))] sm:w-[380px] sm:rounded-2xl sm:border"
     >
       <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
         <div>
@@ -270,6 +284,16 @@ export default function Assistant() {
               {entry.startTask && findWorkflow(entry.startTask) && (
                 <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => startTask(entry.startTask!)}>
                   Start task: {findWorkflow(entry.startTask)!.label}
+                </Button>
+              )}
+
+              {entry.fill && (
+                <Button
+                  size="sm"
+                  className="h-auto min-h-8 whitespace-normal py-1.5 text-left text-xs"
+                  onClick={() => openFilled(entry.fill!)}
+                >
+                  {entry.fill.label}
                 </Button>
               )}
 
@@ -343,17 +367,18 @@ export default function Assistant() {
 
   return (
     <>
+      {open && panel}
+      {/* On phones the open window covers the corner, and has its own close button. */}
       <Button
-        variant={open ? "secondary" : "ghost"}
-        size="sm"
+        size="icon"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="h-9 gap-1.5 rounded-lg px-2.5"
+        aria-label={open ? "Close help" : "Open help"}
+        title="Help"
+        className={cn("fixed bottom-4 right-4 z-50 h-12 w-12 rounded-full shadow-lg [&_svg]:size-6", open && "hidden sm:inline-flex")}
       >
-        <MessageCircleQuestion className="h-4 w-4" />
-        <span className="hidden sm:inline">Help</span>
+        {open ? <X /> : <MessageCircleQuestion />}
       </Button>
-      {mounted && open && createPortal(panel, document.body)}
     </>
   );
 }

@@ -40,6 +40,7 @@ import {
   StudyCaptionMappingsService,
 } from "@/services/studies.service";
 import { useTimeZone } from "@/components/TimeZoneContext";
+import { useCarriedSelection } from "@/components/workflow/useCarriedSelection";
 
 const formatDateTime = (value: string | null | undefined, timeZone: string) => {
   if (!value) return "-";
@@ -105,6 +106,19 @@ export default function StudyCaptionMappingsPage() {
       getStudyLabel(a).localeCompare(getStudyLabel(b))
     );
   }, [studies]);
+
+  // Show the study picked earlier in a task (or asked for through the assistant).
+  useCarriedSelection({
+    kind: "study",
+    ready: studies.length > 0,
+    options: sortedStudies.map((study) => ({ id: study.id, label: getStudyLabel(study) })),
+    selectedId: mappingStudyFilter === "all" ? null : Number(mappingStudyFilter),
+    select: (id) => {
+      setMappingStudyFilter(String(id));
+      setNewMappingStudyId(String(id));
+      setCurrentPage(1);
+    },
+  });
 
   const normalizedMappingSearch = mappingSearch.trim().toLowerCase();
   const filteredMappings = useMemo(() => {

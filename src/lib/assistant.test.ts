@@ -11,6 +11,7 @@ import {
   sanitizeMessages,
   systemPrompt,
   validateAction,
+  validateFill,
   workflowMentioned,
 } from './assistant'
 
@@ -141,5 +142,34 @@ describe('parseInline', () => {
   it('refuses protocol-relative and script links', () => {
     expect(parseInline('[a](//evil.example)')).toEqual([{ kind: 'text', text: 'a' }])
     expect(parseInline('[a](javascript:alert(1))')[0]).toEqual({ kind: 'text', text: 'a' })
+  })
+})
+
+describe('validateFill', () => {
+  it('keeps only the choices the page accepts', () => {
+    expect(validateFill({ page: 'caption_mappings', study_id: '12', image_set_id: 3 })).toEqual({
+      ok: true,
+      args: { page: 'caption_mappings', values: { study: 12 } },
+    })
+    expect(validateFill({ page: 'generate_captions', study_id: 1, image_set_id: 2, flavor_id: 0 })).toEqual({
+      ok: true,
+      args: { page: 'generate_captions', values: { study: 1, imageSet: 2, flavor: 0 } },
+    })
+  })
+
+  it('rejects unknown pages and empty requests', () => {
+    expect(validateFill({ page: 'users', study_id: 1 }).ok).toBe(false)
+    expect(validateFill({ page: 'toString', study_id: 1 }).ok).toBe(false)
+    expect(validateFill({ page: 'study_wizard', study_id: 1 }).ok).toBe(false)
+    expect(validateFill({ page: 'generate_captions', study_id: -1 }).ok).toBe(false)
+  })
+})
+
+describe('systemPrompt task context', () => {
+  it('tells the model what was picked in the active task', () => {
+    const now = new Date('2026-12-07T00:00:00Z')
+    const picks = { imageSet: { id: 12, label: 'dogs' } }
+    expect(systemPrompt({ now, taskId: 'add-captions', picks })).toContain('image set 12 (named "dogs")')
+    expect(systemPrompt({ now, picks })).not.toContain('image set 12')
   })
 })

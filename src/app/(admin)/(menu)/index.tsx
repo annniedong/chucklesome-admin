@@ -314,9 +314,7 @@ export default function Menu() {
         </div>
 
         {/* Right corner accessories */}
-        <div className="flex items-center gap-1 sm:gap-3">
-          <Assistant />
-
+        <div className="flex items-center gap-3">
           {/* Theme switcher */}
           <Button
             variant="ghost"
@@ -449,7 +447,7 @@ export default function Menu() {
 
         {/* main content */}
         <main
-          className="flex-1 px-4 sm:px-6 lg:px-8 py-6"
+          className="flex-1 px-4 sm:px-6 lg:px-8 pt-6 pb-24"
           style={{ marginLeft: `${offset}px`, width: `calc(100% - ${offset}px)`, transition: 'margin-left 0.2s' }}
         >
           <div className="mx-auto max-w-screen-2xl">
@@ -639,6 +637,7 @@ export default function Menu() {
       </main>
       </div>
       <NeedsAttentionPill />
+      <Assistant />
     </div>
     </WorkflowProvider>
     </DataHealthProvider>

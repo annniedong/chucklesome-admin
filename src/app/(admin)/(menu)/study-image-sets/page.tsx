@@ -31,6 +31,7 @@ import {
 import type { StudyImageSet } from "@/types/study";
 import { StudyImageSetsService } from "@/services/studies.service";
 import { useTimeZone } from "@/components/TimeZoneContext";
+import { useWorkflow } from "@/components/workflow/WorkflowContext";
 
 const formatDateTime = (value: string | null | undefined, timeZone: string) => {
   if (!value) return "-";
@@ -55,6 +56,11 @@ export default function StudyImageSetsPage() {
   const { timeZone } = useTimeZone();
   const router = useRouter();
   const [imageSets, setImageSets] = useState<StudyImageSet[]>([]);
+  // During a task, a set chosen here is carried to the later steps.
+  const { active: activeTask, setPick } = useWorkflow();
+  const rememberSet = (set: StudyImageSet) => setPick("imageSet", { id: set.id, label: getImageSetLabel(set) });
+  const nextStep = activeTask?.steps[activeTask.steps.findIndex((step) => step.href === "/study-image-sets") + 1];
+  const canUseInTask = !!activeTask?.steps.some((step) => step.href === "/study-image-sets");
   const [isLoadingImageSets, setIsLoadingImageSets] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -119,6 +125,7 @@ export default function StudyImageSetsPage() {
         title: "Image set created",
         description: `Created ${getImageSetLabel(created)}.`,
       });
+      rememberSet(created);
       resetNewForm();
       setIsCreateOpen(false);
       await loadImageSets();
@@ -260,12 +267,30 @@ export default function StudyImageSetsPage() {
                       <tr
                         key={imageSet.id}
                         className="hover:bg-muted/50 transition-colors animate-in fade-in-0 cursor-pointer"
-                        onClick={() => router.push(`/study-image-set/${imageSet.id}`)}
+                        onClick={() => {
+                          rememberSet(imageSet);
+                          router.push(`/study-image-set/${imageSet.id}`);
+                        }}
                       >
                         <td className="font-sans text-muted-foreground">
                           {imageSet.id}
                         </td>
-                        <td className="font-medium">{imageSet.slug}</td>
+                        <td className="font-medium">
+                          {imageSet.slug}
+                          {canUseInTask && nextStep && (
+                            <Button
+                              size="sm"
+                              className="mt-1.5 flex h-7 whitespace-nowrap text-xs"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                rememberSet(imageSet);
+                                router.push(nextStep.href);
+                              }}
+                            >
+                              Use in task
+                            </Button>
+                          )}
+                        </td>
                         <td className="text-muted-foreground max-w-[260px] truncate">
                           {imageSet.description || "-"}
                         </td>

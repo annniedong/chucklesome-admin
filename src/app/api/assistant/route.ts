@@ -7,12 +7,16 @@ import {
   sanitizeMessages,
   systemPrompt,
   validateAction,
+  validateFill,
   workflowMentioned,
   type AssistantReply,
+  type FillOffer,
   type PendingAction,
 } from '@/lib/assistant'
+import { sanitizePicks } from '@/lib/picks'
 import {
   AssistantError,
+  buildFillOffer,
   generate,
   runAction,
   runReadTool,
@@ -26,7 +30,7 @@ export const maxDuration = 60
 // Model turns allowed per question: enough to look something up and follow up once or twice.
 const MAX_TURNS = 5
 
-type Body = { messages?: unknown; pathname?: unknown; confirm?: { name?: unknown; args?: unknown } }
+type Body = { messages?: unknown; pathname?: unknown; taskId?: unknown; picks?: unknown; confirm?: { name?: unknown; args?: unknown } }
 
 function json(body: AssistantReply | { error: string }, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -52,7 +56,8 @@ export async function POST(request: Request) {
   const messages = sanitizeMessages(body.messages)
   if (!messages.length) return json({ error: 'Ask a question first.' }, 400)
   const pathname = typeof body.pathname === 'string' && body.pathname.startsWith('/') ? body.pathname.slice(0, 200) : undefined
-  const system = systemPrompt({ pathname, firstName: profile.first_name, now: new Date() })
+  const taskId = isWorkflowId(body.taskId) ? body.taskId : undefined
+  const system = systemPrompt({ pathname, firstName: profile.first_name, now: new Date(), taskId, picks: sanitizePicks(body.picks) })
 
   try {
     // The admin pressed Confirm on an action the assistant proposed.
@@ -72,6 +77,7 @@ export async function POST(request: Request) {
     let startTask: string | undefined
     let model: string | undefined
     let pending: PendingAction | undefined
+    let fill: FillOffer | undefined
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       // Let the last turn answer in words rather than call more tools.
       const result = await generate(system, contents, turn < MAX_TURNS - 1, model)
@@ -80,7 +86,8 @@ export async function POST(request: Request) {
       const calls = content.parts.filter((p) => p.functionCall).map((p) => p.functionCall!)
       if (!calls.length) {
         const reply = textOf(content) || (pending ? 'I can do that. Please confirm:' : 'Sorry, I don’t have an answer for that.')
-        return json({ reply, pending, startTask: startTask ?? workflowMentioned(reply) })
+        // A filled-in page is more specific than a whole task, so offer only that.
+        return json({ reply, pending, fill, startTask: fill ? startTask : (startTask ?? workflowMentioned(reply)) })
       }
 
       contents.push(content)
@@ -94,6 +101,17 @@ export async function POST(request: Request) {
           } else if (call.name === 'start_task' && isWorkflowId(call.args?.workflow_id)) {
             startTask = call.args.workflow_id
             response = { shown: 'The admin now sees a "Start this task" button.' }
+          } else if (call.name === 'open_filled_in') {
+            const valid = validateFill(call.args)
+            if (!valid.ok) response = { error: valid.error }
+            else {
+              try {
+                fill = await buildFillOffer(db, valid.args.page, valid.args.values)
+                response = { shown: `The admin now sees a button: "${fill.label}". Nothing runs until they use the page.` }
+              } catch (error) {
+                response = { error: error instanceof Error ? error.message : 'Could not prepare that page.' }
+              }
+            }
           } else if (isAction(call.name)) {
             // A data-changing tool is never run here. The first valid one becomes a
             // confirm card for the admin, and the model finishes its answer around it.
@@ -118,6 +136,7 @@ export async function POST(request: Request) {
     return json({
       reply: pending ? 'Please confirm:' : 'That took too many steps. Try asking a more specific question.',
       pending,
+      fill,
       startTask,
     })
   } catch (error) {

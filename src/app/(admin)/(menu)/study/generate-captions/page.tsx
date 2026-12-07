@@ -47,6 +47,7 @@ import {
 import { cn } from "@/lib/utils";
 import { RotateCcw, Sparkles } from "lucide-react";
 import { useTimeZone } from "@/components/TimeZoneContext";
+import { useCarriedSelection } from "@/components/workflow/useCarriedSelection";
 
 type GenerationItem = {
   id: string;
@@ -176,6 +177,34 @@ export default function GenerateCaptionsPage() {
     () => new Map(sortedImageSets.map((set) => [set.id, set])),
     [sortedImageSets]
   );
+
+  // Pre-select what the admin picked earlier in a task (or asked the assistant for),
+  // and remember changes. A paused job keeps its own selections.
+  const canPrefill = !isLoading && !isGenerating && pendingJob === null;
+  useCarriedSelection({
+    kind: "study",
+    ready: canPrefill,
+    options: sortedStudies.map((study) => ({ id: study.id, label: getStudyLabel(study) })),
+    selectedId: selectedStudyId ? Number(selectedStudyId) : null,
+    select: (id) => setSelectedStudyId(String(id)),
+  });
+  useCarriedSelection({
+    kind: "imageSet",
+    ready: canPrefill,
+    options: sortedImageSets.map((set) => ({ id: set.id, label: getImageSetLabel(set) })),
+    selectedId: selectedImageSetId ? Number(selectedImageSetId) : null,
+    select: (id) => {
+      setSelectedImageSetId(String(id));
+      setImageId("");
+    },
+  });
+  useCarriedSelection({
+    kind: "flavor",
+    ready: canPrefill,
+    options: sortedFlavors.map((flavor) => ({ id: flavor.id, label: flavor.slug })),
+    selectedId: selectedFlavorId === "mix" ? null : Number(selectedFlavorId),
+    select: (id) => setSelectedFlavorId(id === 0 ? "mix" : String(id)),
+  });
 
   const trimmedImageId = imageId.trim();
   const canGenerate = Boolean(

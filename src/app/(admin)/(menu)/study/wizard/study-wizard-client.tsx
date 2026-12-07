@@ -87,6 +87,8 @@ import {
   toIsoOrNull,
   toLocalInputValue,
 } from "./study-wizard-utils";
+import { useCarriedSelection } from "@/components/workflow/useCarriedSelection";
+import { useWorkflow } from "@/components/workflow/WorkflowContext";
 
 export type ImageSetWithCount = StudyImageSetWithCount;
 
@@ -394,6 +396,34 @@ export default function StudyWizardClient({
       setIsLoadingSet(false);
     }
   };
+
+  // Pre-select what the admin picked in a task (or asked the assistant for), and
+  // remember what the wizard uses or creates for the later steps.
+  useCarriedSelection({
+    kind: "imageSet",
+    ready: true,
+    options: existingImageSets.map((set) => ({ id: set.id, label: set.slug || `Image Set ${set.id}` })),
+    selectedId: selectedExistingImageSetIds.at(-1) ?? null,
+    select: (id) => {
+      setImageSourceMode("existing");
+      if (!selectedExistingImageSetIdsRef.current.includes(id)) void handleToggleExistingSet(id);
+    },
+  });
+  useCarriedSelection({
+    kind: "flavor",
+    ready: true,
+    options: flavors.map((flavor) => ({ id: flavor.id, label: flavor.slug })),
+    selectedId: selectedFlavorId,
+    // The wizard has no "current mix" choice, so 0 clears the flavor.
+    select: (id) => setSelectedFlavorId(id === 0 ? null : id),
+  });
+  const { active: activeTask, setPick } = useWorkflow();
+  useEffect(() => {
+    if (createdStudy) setPick("study", { id: createdStudy.id, label: createdStudy.slug || `Study ${createdStudy.id}` });
+  }, [createdStudy, activeTask?.id, setPick]);
+  useEffect(() => {
+    if (createdImageSet) setPick("imageSet", { id: createdImageSet.id, label: createdImageSet.slug || `Image Set ${createdImageSet.id}` });
+  }, [createdImageSet, activeTask?.id, setPick]);
 
   // ------------------------------------------------------------------
   // Silent study / image-set creation (no explicit "create study" step)

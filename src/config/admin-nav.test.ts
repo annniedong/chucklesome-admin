@@ -63,8 +63,11 @@ describe("admin navigation config", () => {
     expect(workflowStepIndex(triage, "/caption-request/7")).toBe(1);
     expect(workflowStepIndex(triage, "/users")).toBe(-1);
     const study = findWorkflow("run-study")!;
-    expect(workflowStepIndex(study, "/study/wizard")).toBe(3);
-    expect(workflowStepIndex(study, "/study-image-set/5")).toBe(0);
+    expect(workflowStepIndex(study, "/study/wizard")).toBe(0);
+    expect(workflowStepIndex(study, "/study-caption-mappings")).toBe(1);
+    const captions = findWorkflow("add-captions")!;
+    expect(workflowStepIndex(captions, "/study-image-set/5")).toBe(0);
+    expect(workflowStepIndex(captions, "/study/generate-captions")).toBe(1);
   });
 
   it("splits long sections into headed groups without losing or reordering items", () => {

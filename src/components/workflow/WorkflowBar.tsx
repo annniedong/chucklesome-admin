@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { workflowStepIndex } from "@/config/admin-nav";
 import { useWorkflow } from "./WorkflowContext";
 import { WorkflowSteps } from "./WorkflowSteps";
+import TaskPicks from "./TaskPicks";
 
 // Sits above every page while an admin works through a task from the Overview.
 // It shows where they are in the task, what to do on this page, and the way to the
@@ -65,6 +66,8 @@ export default function WorkflowBar({ pathname: pathnameOverride }: { pathname?:
       <div className="mx-auto mt-3 max-w-xl">
         <WorkflowSteps steps={active.steps} current={shown} />
       </div>
+
+      <TaskPicks />
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         {onStep && prev ? (
