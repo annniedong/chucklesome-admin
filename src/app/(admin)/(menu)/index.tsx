@@ -19,6 +19,7 @@ import HealthBell from '@/components/overview/HealthBell';
 import NeedsAttentionPill from '@/components/overview/NeedsAttentionPill';
 import { WorkflowProvider } from '@/components/workflow/WorkflowContext';
 import WorkflowBar from '@/components/workflow/WorkflowBar';
+import Assistant from '@/components/assistant/Assistant';
 
 import ImagesPage from './images/page'
 import ImagesClient from './images/ImagesClient'
@@ -313,7 +314,9 @@ export default function Menu() {
         </div>
 
         {/* Right corner accessories */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
+          <Assistant />
+
           {/* Theme switcher */}
           <Button
             variant="ghost"

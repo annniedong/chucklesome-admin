@@ -12,6 +12,8 @@ type DataHealthValue = {
   error: string | null;
   running: boolean;
   recheck: () => Promise<void>;
+  // Reload the stored results without running the checks (after the help assistant ran them).
+  refresh: () => Promise<void>;
 };
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -54,8 +56,8 @@ export function DataHealthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<DataHealthValue>(() => {
     const { problems } = splitFindings(findings);
-    return { findings, problems, error, running, recheck };
-  }, [findings, error, running, recheck]);
+    return { findings, problems, error, running, recheck, refresh: load };
+  }, [findings, error, running, recheck, load]);
 
   return <DataHealthContext.Provider value={value}>{children}</DataHealthContext.Provider>;
 }
